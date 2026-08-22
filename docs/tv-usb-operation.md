@@ -1,8 +1,7 @@
 # TV and USB operation
 
-This document records rooted-TV launcher and USB behavior observed on one LG C2
-running webOS 7.4. Treat it as the current target's operating record, not as a
-universal webOS guarantee.
+Everything below was observed on one rooted LG C2 running webOS 7.4. Other
+TVs and firmware may behave differently.
 
 ## Why root and HBC are involved
 
@@ -13,6 +12,10 @@ USB content even though the host system could.
 Decoder bench uses Homebrew Channel because HBC provides the root-side bridge
 needed to prepare USB visibility for the app. That keeps launcher-mode testing
 practical without copying multi-gigabyte fixture sets into internal storage.
+
+Release assets provide two external suite archives, described in the
+release checklist in [build-and-release.md](build-and-release.md). Replace the
+USB `bench/` directory when switching suites. Do not merge the archives.
 
 If HBC root is unavailable, decoder bench still runs, but launcher mode falls
 back to the bundled benchmark content.
@@ -67,7 +70,7 @@ managed mounts before attempting fresh USB setup.
 
 - Treat SSH root as the host view, not the app view.
 - To test app-visible paths, use app logging or `chroot /var/palm/jail/<appid>`.
-- Do not use `nsenter` as the first tool for this issue; it does not address
+- Do not use `nsenter` as the first tool for this issue. It does not address
   jail-root visibility on the observed target.
 - Do not copy USB fixture sets into `/media/developer` unless you deliberately
   want local staging.

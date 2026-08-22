@@ -9,8 +9,8 @@ Can local webOS NDL decode and present this codec, resolution, FPS, and bitrate
 shape when fed directly through SS4S?
 ```
 
-It does not measure Sunshine, network transport, RTP, GameStream session
-setup, Moonlight UI behavior, or end-to-end streaming.
+Everything upstream of the TV decoder — Sunshine, network transport,
+GameStream session setup, Moonlight UI — is out of scope.
 
 ## Runtime rules
 
@@ -58,12 +58,45 @@ There is no SMP fallback. After initialization, the runtime queries the video
 capability mask. A missing codec bit or
 `SS4S_VIDEO_OPEN_UNSUPPORTED_CODEC` produces an unsupported test outcome.
 
+### webOS 4 findings
+
+Verified on one webOS 4.10 TV, so observations are firmware-specific. Module
+selection, video open, H.264 submission, and completion callbacks all work
+through the vendored NDL v1 backend. The black screen originally reported on
+that target was SDL/EGL surface opacity, not a decoder or ABI failure. That is
+why the runtime rules above require the alpha-capable EGL surface and the
+continuous transparent clear/present. The vendored v4 backend keeps the
+original two-field `NDL_DIRECTVIDEO_DATA_INFO_T` (width and height only) that
+Moonlight TV v1.4 used successfully.
+
+Moonlight TV history is the useful precedent here. Its v1.4 linked the system
+SDL and produced NDL video on webOS 4.4. It bundled SDL in 2023 for input-API
+compatibility (first a 2.0.0 polyfill, then an SDL 2.28 webOS backport), not
+to make video visible. Its opacity fix (disabling `EGL_EXT_present_opaque`)
+came in 2025 and targeted webOS 10+. So bundling a pinned SDL-webOS runtime is
+a fallback A/B option, not a webOS 4 requirement. An old system SDL may ignore
+the EGL transparency hint, which is why the runtime keeps clearing and
+presenting the transparent surface throughout the run instead of relying on
+the hint.
+
+If another model shows black output, capture one timestamped launch log with
+detected `sdkVersion`, selected module ID, SDL renderer/pixel format, video
+open/set-area/feed returns, callback counts, first
+surface-manager/ACB/NEWDASS errors, decoder close, SS4S quit, and process
+exit. Interpretation: successful feeds and advancing callbacks with black
+output point to surface/compositor visibility. Successful feeds with no
+callbacks point to NDL decode/feed or callback ABI. Open failure points to
+initialization, ABI, or unsupported stream parameters. Remaining A/B options,
+each as a separate change: match Moonlight's init order (SDL without video,
+SS4S init, then SDL video), bundle a pinned SDL-webOS runtime, set an explicit
+H.264 `source` field, or try direct Play versus PlayWithCallback.
+
 ## Inputs
 
 - Suite files live under `<bench-root>/suites/*.bench`.
 - Samples live under sibling `<bench-root>/samples/`.
 - Suite rows require `file`, `fps`, and `run_seconds`.
-- Title-card rows may use `skip_stats`; other row keys are invalid unless the
+- Title-card rows may use `skip_stats`. Other row keys are invalid unless the
   runtime documents them.
 - An optional `[suite]` section accepts `source_buffer_mib = N` in the range
   `32..512`.
@@ -133,3 +166,21 @@ The packaged app id is `io.github.beatcracker.decoderbench`.
 
 Launcher mode is visual smoke and automation glue. SSH or CLI remains the
 primary measurement interface when you need explicit control.
+
+## Validation gaps
+
+Known gaps that matter when interpreting TV results:
+
+- **SS4S synchronous consume is not validated on target hardware.** The source
+  layer assumes `SS4S_PlayerVideoFeed` has consumed an access unit by return.
+  If that assumption is wrong, source buffer lifetime rules will need to
+  change. TODO: run a targeted on-TV overwrite-after-feed test.
+- **Storage contention can still create false `storage-underflow` results.**
+  A slow USB path with concurrent prefetch can make the runtime report storage
+  starvation even when the decoder path is otherwise fine. TODO: validate with
+  a high-bitrate streaming run on slow USB and decide whether prefetch
+  deferral or loader-priority changes are needed.
+- **Storage warmup deadlines are best effort.** Linux regular-file `read()`
+  can block inside I/O, so a wedged USB path may exceed the nominal 5 s warmup
+  deadline. TODO: re-test on deliberately misbehaving storage and decide
+  whether the operator-facing messaging needs to change.

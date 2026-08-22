@@ -61,7 +61,7 @@ mise lock
 `mise.lock`. After updating it, verify that `mise run package-webos` succeeds.
 
 Do not update user-level tools from this repo workflow. `mise outdated` may
-also list tools from `~/.config/mise/config.toml`; ignore those unless you are
+also list tools from `~/.config/mise/config.toml`. Ignore those unless you are
 deliberately updating your own machine.
 
 After updating shared tools, verify that `mise.lock` has no `asdf:` backend

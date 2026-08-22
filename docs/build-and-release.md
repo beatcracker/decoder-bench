@@ -11,9 +11,9 @@ configure/build/package flows run through `CMakePresets.json`.
 
 ## Common workflows
 
-Initial setup
+Initial setup:
 
-```shellell
+```shell
 mise install
 mise run host-setup
 mise run check
@@ -36,18 +36,7 @@ mise run device-check
 mise run device-install
 ```
 
-Stage release artifacts:
-
-```shell
-mise run release-prep
-```
-
-`device-provision` opens `ares-setup-device` and lets you manage aliases or set
-the current ares default TV target. `device-check` and `device-install` use that
-current default directly and fail if it is unset or still points at
-`emulator`.
-
-## Other tasks
+## Tasks
 
 - `mise run check`: read-only formatting, lint, benchset validation, and tests.
 - `mise run fmt`: rewrite owned source, docs, and config formatting.
@@ -56,11 +45,15 @@ current default directly and fail if it is unset or still points at
 - `mise run build-webos`: build the webOS target without packaging.
 - `mise run package-webos`: refresh bundled media as needed, then write the IPK
   and matching Homebrew Channel manifest.
-- `mise run device-provision`: manage ares aliases and set the active target.
-- `mise run device-check`: verify the active target before install or run work.
+- `mise run device-provision`: open `ares-setup-device` to manage aliases and
+  set the current ares default TV target.
+- `mise run device-check`: verify the active target. Fails if it is unset or
+  still points at `emulator`.
 - `mise run device-install`: install the current package on the active target.
-- `mise run release-prep`: stage the current release attachments without
-  forcing an external media refresh.
+- `mise run release-prep`: stage the release attachments without forcing an
+  external media refresh.
+- `mise run external-gen`: generate the standard mixed-codec USB suite.
+- `mise run external-webos4-gen`: generate the H.264-only webOS 4 USB suite.
 - `mise run bench-plan -- <selector>`: preview or validate a selector.
 - `mise run bench-status -- <selector>`: report whether a cache is current,
   missing outputs, dirty, or orphaned.
@@ -94,12 +87,9 @@ Installed by `mise run sdk-install`:
 - default path: `.local/webos-sdk/webos-b17b4cc/`
 - override: `DECODER_BENCH_WEBOS_NDK`
 
-Built from pinned upstream source submodules:
-
-- `ss4s`
-- `commons`
-- `inih`
-- `opus`
+Built from pinned upstream source submodules: `ss4s`, `commons`, `inih`,
+`opus`. See [dependency-updates.md](dependency-updates.md) for the update
+workflow.
 
 Normal CMake configure/build does not download dependencies. The webOS preset
 uses `cmake/toolchains/webos-arm.cmake` and the target pkg-config wrapper under
@@ -109,52 +99,121 @@ uses `cmake/toolchains/webos-arm.cmake` and the target pkg-config wrapper under
 
 - Bundled fixture cache: `assets/.local/bench/bundled/`
 - External fixture cache: `assets/.local/bench/external/`
-- Managed generator state: `assets/.local/bench-state/{bundled,external}/`
+- webOS 4 H.264 fixture cache: `assets/.local/bench/external-webos4/`
+- Managed generator state:
+  `assets/.local/bench-state/{bundled,external,external-webos4}/`
 
 `mise run package-webos` refreshes the bundled cache before packaging the app.
 `mise run clean` removes build output, managed generator state, and local
 script/test caches, but intentionally keeps `assets/.local/bench/` so expensive
 generated fixtures survive cleanup.
 
-Generated `.bench`, `.h264`, and `.hevc` files are intentionally ignored by
-git. Prune tasks only remove generated bench artifacts inside the selected
-fixture cache.
-
-## CI test artifacts
-
-Successful pushes to `master` and pull requests package the webOS app and
-upload one test-only Actions artifact named with the commit SHA.
-
-To download a test IPK while signed in to GitHub:
-
-1. Open the repository's **Actions** tab and select the successful workflow run.
-2. Download `decoder-bench-webos-<commit-sha>` from the run's **Artifacts** section.
-3. Extract the downloaded ZIP to get the `.ipk` file.
-
-Install the extracted IPK with a configured webOS CLI target:
-
-```shell
-ares-install --device <target> path/to/io.github.beatcracker.decoderbench_<version>_arm.ipk
-```
-
-Alternatively, use the Install action in webOS Device Manager and select the
-extracted IPK.
-
-The Actions artifact contains only the IPK. It does not contain the Homebrew
-manifest or USB release bundle, does not create a GitHub Release, and cannot
-change the webOS Brew catalog. Stable release creation and Homebrew manifest
-publication remain manual.
+Generated `.bench`, `.h264`, and `.hevc` files are ignored by git. Prune tasks
+only remove generated bench artifacts inside the selected fixture cache.
 
 ## Outputs
 
 - Desktop build: `build/desktop/`
 - webOS build and package staging: `build/webos/`
 - Homebrew Channel manifest: `build/webos/io.github.beatcracker.decoderbench.manifest.json`
-- Manual release attachments: `build/release/`
+- Release attachments: `build/release/`
 
-`mise run release-prep` stages three manual release attachments under
-`build/release/`:
+## CI test artifacts
 
-- the raw IPK
-- the raw Homebrew Channel manifest
-- a USB bench ZIP with a top-level `bench/` directory
+Successful pushes to `master` and pull requests package the webOS app and
+upload one test-only Actions artifact named with the commit SHA. The artifact
+contains only the IPK. Stable release creation and Homebrew manifest
+publication are manual (see the release checklist below).
+
+To try a test IPK while signed in to GitHub:
+
+1. Open the repository's **Actions** tab and select the successful workflow run.
+2. Download `decoder-bench-webos-<commit-sha>` from the run's **Artifacts**
+   section and extract the ZIP to get the `.ipk` file.
+3. Install it with `ares-install --device <target> <file>.ipk`, or use the
+   Install action in webOS Device Manager.
+
+## Release checklist
+
+A manual GitHub Release flow. CI never creates GitHub Releases or changes the
+webOS Brew catalog.
+
+Release inputs:
+
+- The app version comes from `project(decoder-bench VERSION ...)` in
+  `CMakeLists.txt` and flows into the IPK and Homebrew manifest through
+  `assets/webos/appinfo.json.in`.
+- Release tags should match the app version, such as `v1.1.0`.
+
+### Preflight
+
+Run from a clean checkout on the release commit:
+
+```shell
+mise install
+mise run sdk-install
+mise run toolchain-check
+mise run check
+```
+
+If either external suite cache is missing or stale, refresh it:
+
+```shell
+mise run external-gen
+mise run external-webos4-gen
+```
+
+### Stage assets
+
+```shell
+mise run release-prep
+```
+
+`release-prep` packages the webOS build, checks that both external suites are
+ready, and writes four attachments to `build/release/`:
+
+- `io.github.beatcracker.decoderbench_<version>_arm.ipk`
+- `io.github.beatcracker.decoderbench.manifest.json`
+- `decoder-bench-usb-bench.zip`: standard mixed H.264/HEVC suite for
+  webOS 5 and newer
+- `decoder-bench-webos4-h264-usb-bench.zip`: H.264-only suite for webOS 4
+
+Each USB ZIP contains a top-level `bench/` directory with `suites/` and
+`samples/`. Operators use one archive at a time and never merge the two
+`bench/` trees. The suites include deliberate over-limit probes — workloads
+expected to fail on most TVs. That's the point of a failure-point benchmark.
+
+### Publish
+
+Create and push the release tag, then create the GitHub Release with the
+staged assets and `.github/release-description.md` as the body:
+
+```shell
+git tag v1.1.0
+git push origin v1.1.0
+gh release create v1.1.0 \
+  build/release/*.ipk \
+  build/release/*.manifest.json \
+  build/release/decoder-bench-usb-bench.zip \
+  build/release/decoder-bench-webos4-h264-usb-bench.zip \
+  --notes-file .github/release-description.md \
+  --title "decoder-bench v1.1.0"
+```
+
+Or use the GitHub UI: draft a release for the same tag, paste the release
+description (GitHub does not auto-load the file), upload the four files from
+`build/release/`, and inspect the draft before publishing. Use GitHub
+generated release notes only when you want a PR changelog instead of the
+static asset description.
+
+The webOS Brew catalog resolves this project's manifest from the latest GitHub
+Release. Publishing as stable/latest makes the version available through Brew.
+Leaving it as a draft does not.
+
+### Post-publish check
+
+- Confirm the release contains the IPK, manifest, and both USB ZIPs.
+- Download both USB ZIPs once and verify each expands to `bench/suites` and
+  `bench/samples`.
+- Confirm the webOS 4 ZIP contains H.264 files and no HEVC files.
+- Keep generated `.bench`, `.h264`, and `.hevc` content out of git.
