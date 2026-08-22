@@ -67,7 +67,7 @@ def resolve_output_dirs(selector: str, out_dir: Path | None, bundled: bool) -> t
             fail("choose either --out or --bundled, not both")
         return MANAGED_FIXTURE_ROOT / "bundled", MANAGED_STATE_ROOT / "bundled"
     if out_dir is None:
-        return MANAGED_FIXTURE_ROOT / "external", MANAGED_STATE_ROOT / "external"
+        return MANAGED_FIXTURE_ROOT / selector, MANAGED_STATE_ROOT / selector
     resolved_out_dir = out_dir if out_dir.is_absolute() else Path.cwd() / out_dir
     resolved_out_dir = resolved_out_dir.resolve()
     return resolved_out_dir, resolved_out_dir

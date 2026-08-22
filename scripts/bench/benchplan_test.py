@@ -67,6 +67,12 @@ class BenchPlanTests(unittest.TestCase):
         self.assertEqual(fixture_dir, benchplan.MANAGED_FIXTURE_ROOT / "external")
         self.assertEqual(state_dir, benchplan.MANAGED_STATE_ROOT / "external")
 
+    def test_named_selector_uses_distinct_managed_cache(self) -> None:
+        fixture_dir, state_dir = benchplan.resolve_output_dirs("external-webos4", None, False)
+
+        self.assertEqual(fixture_dir, benchplan.MANAGED_FIXTURE_ROOT / "external-webos4")
+        self.assertEqual(state_dir, benchplan.MANAGED_STATE_ROOT / "external-webos4")
+
     def test_bundled_output_dirs_use_managed_bundled_cache(self) -> None:
         fixture_dir, state_dir = benchplan.resolve_output_dirs("bundled", None, True)
 
@@ -112,6 +118,24 @@ class BenchPlanTests(unittest.TestCase):
             "hevc_3840x2160_60fps_60000kbps_motion-noise_peak180000kbps_dur30s.hevc",
         )
 
+    def test_h264_peak_bitrate_uses_vbr_hrd(self) -> None:
+        media = benchplan.MediaSpec(
+            codec="h264",
+            w=3840,
+            h=2160,
+            fps=60,
+            kbps=60000,
+            peak_kbps=120000,
+            preset="motion-basic",
+            sample_s=5,
+        )
+
+        args = benchplan.sample_ffmpeg_args(media, "sample.h264", {"motion-basic": "testsrc2=d={sample_s}"})
+        params = args[args.index("-x264-params") + 1]
+
+        self.assertIn("vbv-maxrate=120000", params)
+        self.assertIn("nal-hrd=vbr", params)
+
     def test_ignored_comment_does_not_change_filename_label(self) -> None:
         data = minimal_data()
         data["suites"][0]["tests"][0]["_"] = "baseline"
@@ -145,6 +169,12 @@ class BenchPlanTests(unittest.TestCase):
         suite = plan.suites[0]
         self.assertIsNotNone(suite.title)
         self.assertEqual(suite.tests[0].run_s, 5)
+
+    def test_webos4_external_suite_is_h264_only(self) -> None:
+        plan = benchplan.build_plan(benchplan.load_json(benchplan.DEFAULT_BENCHSET), "external-webos4")
+
+        self.assertTrue(all(test.media.codec == "h264" for suite in plan.suites for test in suite.tests))
+        self.assertTrue(all(suite.title.codec == "h264" for suite in plan.suites if suite.title is not None))
 
     def test_suite_defaults_are_not_supported(self) -> None:
         data = minimal_data()

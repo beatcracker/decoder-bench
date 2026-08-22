@@ -135,6 +135,14 @@ run = "python scripts/bench/benchplan.py generate external --prune-stale"
 description = "Remove external generated bench assets not referenced by scripts/bench/benchset.json"
 run = "python scripts/bench/benchplan.py prune external"
 
+[tasks.external-webos4-gen]
+description = "Generate the H.264-only webOS 4 benchmark media and prune stale generated assets"
+run = "python scripts/bench/benchplan.py generate external-webos4 --prune-stale"
+
+[tasks.external-webos4-prune]
+description = "Remove webOS 4 generated bench assets not referenced by scripts/bench/benchset.json"
+run = "python scripts/bench/benchplan.py prune external-webos4"
+
 [tasks.build-desktop]
 description = "Configure and build desktop dummy decoder benchmark"
 run = "cmake --workflow --preset desktop-build"
@@ -146,14 +154,15 @@ run = "cmake --workflow --preset webos-build"
 [tasks.package-webos]
 description = "Generate bundled benchmark media and package the webOS IPK"
 depends = ["bundled-gen"]
-run = "cmake --workflow --preset webos-package"
+run = ["cmake -E rm -rf build/webos", "cmake --workflow --preset webos-package"]
 
 [tasks.release-prep]
 description = "Stage manual GitHub Release attachments"
 depends = ["package-webos"]
 run = [
   "python scripts/bench/benchplan.py status external --check-ready",
-  "scripts/tasks/stage-release-artifacts.sh build/release build/webos assets/.local/bench/external",
+  "python scripts/bench/benchplan.py status external-webos4 --check-ready",
+  "scripts/tasks/stage-release-artifacts.sh build/release build/webos assets/.local/bench/external assets/.local/bench/external-webos4",
 ]
 
 [tasks.build]

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 4.3)
 
-project(decoder-bench VERSION 1.0.0 LANGUAGES C)
+project(decoder-bench VERSION 1.1.0 LANGUAGES C)
 
 include(CheckIncludeFile)
 include(CheckStructHasMember)

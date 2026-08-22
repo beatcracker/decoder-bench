@@ -135,6 +135,7 @@ def encoder_args(codec: str, w: int, kbps: int, frames: int, peak_kbps: int | No
             pix_fmt,
         ]
     if codec == "h264":
+        hrd_mode = "vbr" if peak_kbps is not None and peak_kbps > kbps else "cbr"
         return [
             "-c:v",
             "libx264",
@@ -145,7 +146,7 @@ def encoder_args(codec: str, w: int, kbps: int, frames: int, peak_kbps: int | No
             "-preset",
             "medium",
             "-x264-params",
-            f"{common}:nal-hrd=cbr",
+            f"{common}:nal-hrd={hrd_mode}",
             "-pix_fmt",
             "yuv420p",
         ]
