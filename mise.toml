@@ -89,13 +89,13 @@ run = [
   "{{vars.get_repo_owned_files}} | {{vars.run_owned_file_tool}} '{{vars.markdown_glob}}' rumdl check --config .rumdl.toml",
   "{{vars.get_repo_owned_files}} | {{vars.run_owned_file_tool}} '{{vars.toml_glob}}' taplo lint --no-schema",
   "typos --force-exclude .",
-  "python scripts/bench/benchplan.py plan all --print >/dev/null",
+  "scripts/bench/benchplan.py plan all --print >/dev/null",
 ]
 
 [tasks.test]
 description = "Run benchplan unit tests and desktop CTest"
 run = [
-  "python -m unittest scripts/bench/benchplan_test.py",
+  "scripts/bench/benchplan_test.py",
   "cmake --workflow --preset desktop-check",
 ]
 
@@ -105,43 +105,43 @@ run = [{ task = "fmt-check" }, { task = "lint" }, { task = "test" }]
 
 [tasks.bench-plan]
 description = "Write or inspect bench plans: mise run bench-plan -- <selector> [--out path] [--print]"
-run = "python scripts/bench/benchplan.py plan"
+run = "scripts/bench/benchplan.py plan"
 
 [tasks.bench-gen]
 description = "Generate bench content: mise run bench-gen -- <selector> [--out path]"
-run = "python scripts/bench/benchplan.py generate"
+run = "scripts/bench/benchplan.py generate"
 
 [tasks.bench-status]
 description = "Report current, missing, dirty, and orphaned bench content: mise run bench-status -- <selector> [--out path] [--check-ready] [--check-clean]"
-run = "python scripts/bench/benchplan.py status"
+run = "scripts/bench/benchplan.py status"
 
 [tasks.bench-prune]
 description = "Remove generated bench assets not referenced by a selector: mise run bench-prune -- <selector> [--out path] [--dry-run]"
-run = "python scripts/bench/benchplan.py prune"
+run = "scripts/bench/benchplan.py prune"
 
 [tasks.bundled-gen]
 description = "Generate packaged bundled benchmark media and prune stale generated assets"
-run = "python scripts/bench/benchplan.py generate bundled --bundled --prune-stale"
+run = "scripts/bench/benchplan.py generate bundled --bundled --prune-stale"
 
 [tasks.bundled-prune]
 description = "Remove bundled generated bench assets not referenced by scripts/bench/benchset.json"
-run = "python scripts/bench/benchplan.py prune bundled --bundled"
+run = "scripts/bench/benchplan.py prune bundled --bundled"
 
 [tasks.external-gen]
 description = "Generate external benchmark media and prune stale generated assets"
-run = "python scripts/bench/benchplan.py generate external --prune-stale"
+run = "scripts/bench/benchplan.py generate external --prune-stale"
 
 [tasks.external-prune]
 description = "Remove external generated bench assets not referenced by scripts/bench/benchset.json"
-run = "python scripts/bench/benchplan.py prune external"
+run = "scripts/bench/benchplan.py prune external"
 
 [tasks.external-webos4-gen]
 description = "Generate the H.264-only webOS 4 benchmark media and prune stale generated assets"
-run = "python scripts/bench/benchplan.py generate external-webos4 --prune-stale"
+run = "scripts/bench/benchplan.py generate external-webos4 --prune-stale"
 
 [tasks.external-webos4-prune]
 description = "Remove webOS 4 generated bench assets not referenced by scripts/bench/benchset.json"
-run = "python scripts/bench/benchplan.py prune external-webos4"
+run = "scripts/bench/benchplan.py prune external-webos4"
 
 [tasks.build-desktop]
 description = "Configure and build desktop dummy decoder benchmark"
@@ -160,8 +160,8 @@ run = ["cmake -E rm -rf build/webos", "cmake --workflow --preset webos-package"]
 description = "Stage manual GitHub Release attachments"
 depends = ["package-webos"]
 run = [
-  "python scripts/bench/benchplan.py status external --check-ready",
-  "python scripts/bench/benchplan.py status external-webos4 --check-ready",
+  "scripts/bench/benchplan.py status external --check-ready",
+  "scripts/bench/benchplan.py status external-webos4 --check-ready",
   "scripts/tasks/stage-release-artifacts.sh build/release build/webos assets/.local/bench/external assets/.local/bench/external-webos4",
 ]
 
